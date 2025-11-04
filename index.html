@@ -1,0 +1,424 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AutoMarket — Sell & Buy Cars</title>
+  <meta name="description" content="Simple responsive single-file car marketplace. Add listings, search, filter, sort and view details." />
+  <style>
+    /* Simple modern reset + styles */
+    :root{
+      --bg:#0f1724; --card:#0b1220; --muted:#98a4b3; --accent:#06b6d4; --glass: rgba(255,255,255,0.03);
+      --max-width:1100px;
+      --radius:12px;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;background:linear-gradient(180deg,#071025 0%, #081424 100%);color:#e6eef6}
+    .container{max-width:var(--max-width);margin:28px auto;padding:20px}
+
+    header{display:flex;align-items:center;justify-content:space-between;gap:16px}
+    .brand{display:flex;align-items:center;gap:12px}
+    .logo{width:48px;height:48px;border-radius:10px;background:linear-gradient(135deg,var(--accent),#8b5cf6);display:flex;align-items:center;justify-content:center;font-weight:800}
+    h1{margin:0;font-size:20px}
+    p.lead{margin:0;color:var(--muted);font-size:13px}
+
+    .controls{display:flex;gap:10px;align-items:center}
+    input,input[type=number],select{background:var(--glass);border:1px solid rgba(255,255,255,0.04);padding:8px 10px;border-radius:10px;color:inherit}
+    button{background:var(--accent);border:none;padding:10px 14px;border-radius:10px;color:#042026;font-weight:600;cursor:pointer}
+    .secondary{background:transparent;border:1px solid rgba(255,255,255,0.06);color:var(--muted)}
+
+    .layout{display:grid;grid-template-columns:320px 1fr;gap:20px;margin-top:20px}
+    @media (max-width:900px){.layout{grid-template-columns:1fr} .sidebar{order:2}}
+
+    /* Sidebar */
+    .sidebar{background:linear-gradient(180deg,rgba(255,255,255,0.02),transparent);padding:16px;border-radius:12px}
+    .sidebar h3{margin:0 0 10px 0}
+    .filter-row{display:flex;gap:8px;margin-bottom:10px}
+    label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+
+    /* Listing grid */
+    .listings{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px}
+    .card{background:linear-gradient(180deg,rgba(255,255,255,0.02),transparent);padding:12px;border-radius:12px;border:1px solid rgba(255,255,255,0.03)}
+    .card img{width:100%;height:140px;object-fit:cover;border-radius:8px}
+    .meta{display:flex;justify-content:space-between;align-items:center;margin-top:10px}
+    .title{font-weight:700;font-size:15px}
+    .price{font-weight:800;color:var(--accent)}
+    .specs{font-size:13px;color:var(--muted);margin-top:6px}
+    .tags{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+    .tag{background:rgba(255,255,255,0.03);padding:6px 8px;border-radius:999px;font-size:12px;color:var(--muted)}
+
+    .toolbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+
+    /* Modal */
+    .modal-backdrop{position:fixed;inset:0;background:rgba(2,6,23,0.6);display:none;align-items:center;justify-content:center;padding:20px}
+    .modal{max-width:900px;width:100%;background:linear-gradient(180deg,#071722,#05202c);padding:16px;border-radius:12px;border:1px solid rgba(255,255,255,0.04)}
+    .modal .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    @media (max-width:900px){.modal .grid{grid-template-columns:1fr}}
+
+    footer{margin:28px 0 80px 0;color:var(--muted);font-size:13px;text-align:center}
+
+    small.hint{color:var(--muted)}
+
+    /* Form styles */
+    form .row{display:flex;gap:8px}
+    form .col{flex:1}
+    textarea{min-height:80px;padding:8px;border-radius:8px;background:var(--glass);border:1px solid rgba(255,255,255,0.04);color:inherit}
+
+    .empty{padding:40px;text-align:center;color:var(--muted);border-radius:8px}
+
+    /* subtle focus */
+    input:focus,select:focus,textarea:focus{outline:2px solid rgba(6,182,212,0.12);}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <div class="logo">AM</div>
+        <div>
+          <h1>AutoMarket</h1>
+          <p class="lead">Simple site to list & sell cars — responsive, searchable, and editable locally.</p>
+        </div>
+      </div>
+
+      <div class="controls">
+        <input id="q" placeholder="Search by model, brand or year" />
+        <select id="sort">
+          <option value="newest">Newest</option>
+          <option value="price-asc">Price: Low → High</option>
+          <option value="price-desc">Price: High → Low</option>
+        </select>
+        <button id="addListingBtn">+ Add Listing</button>
+      </div>
+    </header>
+
+    <main class="layout">
+      <aside class="sidebar">
+        <h3>Filters</h3>
+        <div>
+          <label>Brand</label>
+          <select id="brandFilter">
+            <option value="">All brands</option>
+          </select>
+        </div>
+        <div style="margin-top:10px">
+          <label>Price range (USD)</label>
+          <div class="filter-row">
+            <input id="minPrice" type="number" placeholder="min" />
+            <input id="maxPrice" type="number" placeholder="max" />
+          </div>
+        </div>
+        <div style="margin-top:10px">
+          <label>Year</label>
+          <div class="filter-row">
+            <input id="minYear" type="number" placeholder="from" />
+            <input id="maxYear" type="number" placeholder="to" />
+          </div>
+        </div>
+        <div style="margin-top:14px">
+          <label>Fuel type</label>
+          <select id="fuelFilter">
+            <option value="">Any</option>
+            <option>Petrol</option>
+            <option>Diesel</option>
+            <option>Hybrid</option>
+            <option>Electric</option>
+          </select>
+        </div>
+        <div style="margin-top:16px;display:flex;gap:8px">
+          <button id="applyFilters">Apply</button>
+          <button id="clearFilters" class="secondary">Clear</button>
+        </div>
+
+        <hr style="margin:14px 0;border:none;border-top:1px solid rgba(255,255,255,0.03)" />
+        <h3>Your Listings</h3>
+        <div id="userListings"></div>
+      </aside>
+
+      <section>
+        <div class="toolbar">
+          <div><small class="hint">Showing <span id="resultCount">0</span> listings</small></div>
+          <div class="hint">Tip: click a card to view details</div>
+        </div>
+
+        <div id="listings" class="listings"></div>
+        <div id="empty" class="empty" style="display:none">No listings found — try clearing filters or adding a new car.</div>
+      </section>
+    </main>
+
+    <footer>
+      Built with ❤️ — Save the file as <code>automarket.html</code> and open in a browser. Data persisted to your browser's localStorage.
+    </footer>
+  </div>
+
+  <!-- Modal (details & add form) -->
+  <div id="modalBackdrop" class="modal-backdrop">
+    <div class="modal" role="dialog" aria-modal="true">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <strong id="modalTitle">Listing</strong>
+        <div><button id="closeModal" class="secondary">Close</button></div>
+      </div>
+
+      <div id="modalContent"></div>
+    </div>
+  </div>
+
+  <script>
+    // Sample seed data
+    const seed = [
+      {id:1,brand:'Toyota',model:'Corolla',year:2018,price:12500,miles:54000,fuel:'Petrol',images:['https://picsum.photos/seed/car1/800/500'],desc:'Well maintained, single owner, service history.'},
+      {id:2,brand:'Honda',model:'Civic',year:2020,price:16000,miles:30000,fuel:'Petrol',images:['https://picsum.photos/seed/car2/800/500'],desc:'Comfortable, great fuel economy.'},
+      {id:3,brand:'Tesla',model:'Model 3',year:2021,price:35000,miles:12000,fuel:'Electric',images:['https://picsum.photos/seed/car3/800/500'],desc:'Long range, autopilot package.'},
+      {id:4,brand:'Ford',model:'Ranger',year:2019,price:22000,miles:45000,fuel:'Diesel',images:['https://picsum.photos/seed/car4/800/500'],desc:'Tough pickup, towing package.'},
+      {id:5,brand:'BMW',model:'320i',year:2017,price:14000,miles:60000,fuel:'Petrol',images:['https://picsum.photos/seed/car5/800/500'],desc:'Luxury feel, well cared for.'}
+    ];
+
+    // State
+    let listings = [];
+
+    // DOM refs
+    const listingsEl = document.getElementById('listings');
+    const resultCount = document.getElementById('resultCount');
+    const emptyEl = document.getElementById('empty');
+
+    const q = document.getElementById('q');
+    const sort = document.getElementById('sort');
+    const brandFilter = document.getElementById('brandFilter');
+    const fuelFilter = document.getElementById('fuelFilter');
+    const minPrice = document.getElementById('minPrice');
+    const maxPrice = document.getElementById('maxPrice');
+    const minYear = document.getElementById('minYear');
+    const maxYear = document.getElementById('maxYear');
+    const applyFilters = document.getElementById('applyFilters');
+    const clearFilters = document.getElementById('clearFilters');
+
+    const modalBackdrop = document.getElementById('modalBackdrop');
+    const modalTitle = document.getElementById('modalTitle');
+    const modalContent = document.getElementById('modalContent');
+
+    const addListingBtn = document.getElementById('addListingBtn');
+    const userListings = document.getElementById('userListings');
+
+    function load(){
+      const raw = localStorage.getItem('automarket_listings');
+      if(raw){
+        try{ listings = JSON.parse(raw);}catch(e){listings = seed.slice()}
+      } else {
+        listings = seed.slice();
+        localStorage.setItem('automarket_listings', JSON.stringify(listings));
+      }
+    }
+
+    function save(){
+      localStorage.setItem('automarket_listings', JSON.stringify(listings));
+    }
+
+    function uniqueBrands(){
+      const brands = Array.from(new Set(listings.map(l=>l.brand))).sort();
+      brandFilter.innerHTML = '<option value="">All brands</option>' + brands.map(b=>`<option>${b}</option>`).join('');
+    }
+
+    function render(){
+      const filtered = applyQuery(listings);
+      resultCount.textContent = filtered.length;
+      listingsEl.innerHTML = '';
+
+      if(filtered.length===0){ emptyEl.style.display='block'; } else { emptyEl.style.display='none'; }
+
+      filtered.forEach(l => {
+        const el = document.createElement('article');
+        el.className='card';
+        el.innerHTML = `
+          <img src="${l.images?.[0]||'https://picsum.photos/400/300'}" alt="${l.brand} ${l.model}" />
+          <div class="meta">
+            <div>
+              <div class="title">${l.brand} ${l.model} <span style="font-weight:600;color:var(--muted);font-size:12px">(${l.year})</span></div>
+              <div class="specs">${l.miles?.toLocaleString()} miles • ${l.fuel}</div>
+            </div>
+            <div class="price">$${Number(l.price).toLocaleString()}</div>
+          </div>
+          <div class="tags"><div class="tag">ID:${l.id}</div><div class="tag">${l.fuel}</div></div>
+        `;
+        el.addEventListener('click',()=>openDetails(l.id));
+        listingsEl.appendChild(el);
+      });
+
+      renderUserListings();
+    }
+
+    function renderUserListings(){
+      const user = listings.filter(l=>l.userAdded);
+      userListings.innerHTML = user.map(u=>`<div style="margin-bottom:8px"><strong>${u.brand} ${u.model}</strong> <br/><small class='hint'>$${u.price} • ${u.year}</small> <div style="margin-top:6px"><button class='secondary' onclick='editListing(${u.id})'>Edit</button> <button onclick='deleteListing(${u.id})' style="margin-left:6px">Delete</button></div></div>`).join('') || '<div class="hint">You have no custom listings yet</div>';
+    }
+
+    // Querying and filtering
+    function applyQuery(arr){
+      let out = arr.slice();
+      const qv = q.value.trim().toLowerCase();
+      if(qv){ out = out.filter(l=> (l.brand+' '+l.model+' '+(l.year||'')).toLowerCase().includes(qv) || (l.desc||'').toLowerCase().includes(qv) ); }
+      if(brandFilter.value){ out = out.filter(l=>l.brand===brandFilter.value); }
+      if(fuelFilter.value){ out = out.filter(l=>l.fuel===fuelFilter.value); }
+      if(minPrice.value){ out = out.filter(l=>Number(l.price)>=Number(minPrice.value)); }
+      if(maxPrice.value){ out = out.filter(l=>Number(l.price)<=Number(maxPrice.value)); }
+      if(minYear.value){ out = out.filter(l=>Number(l.year)>=Number(minYear.value)); }
+      if(maxYear.value){ out = out.filter(l=>Number(l.year)<=Number(maxYear.value)); }
+
+      // Sorting
+      const s = sort.value;
+      if(s==='price-asc') out.sort((a,b)=>a.price-b.price)
+      else if(s==='price-desc') out.sort((a,b)=>b.price-a.price)
+      else out.sort((a,b)=>b.id-b.id?b.id-a.id:0); // newest fallback by id
+
+      return out;
+    }
+
+    // Modal helpers
+    function openModal(title,contentHtml){
+      modalTitle.textContent = title;
+      modalContent.innerHTML = contentHtml;
+      modalBackdrop.style.display='flex';
+      window.scrollTo(0,0);
+    }
+    function closeModal(){ modalBackdrop.style.display='none'; }
+
+    document.getElementById('closeModal').addEventListener('click',closeModal);
+    modalBackdrop.addEventListener('click',(e)=>{ if(e.target===modalBackdrop) closeModal(); })
+
+    // Details view
+    function openDetails(id){
+      const l = listings.find(x=>x.id===id);
+      if(!l) return;
+      const html = `
+        <div class="grid">
+          <div>
+            <img src="${l.images?.[0]||'https://picsum.photos/800/500'}" style="width:100%;border-radius:8px;margin-bottom:10px" />
+            <div style="display:flex;gap:8px;flex-wrap:wrap">${(l.images||[]).map(i=>`<img src='${i}' style='width:120px;height:80px;object-fit:cover;border-radius:6px'/>`).join('')}</div>
+          </div>
+          <div>
+            <h2 style="margin:0">${l.brand} ${l.model} <span style="color:var(--muted);font-weight:600">(${l.year})</span></h2>
+            <div style="margin-top:8px;font-size:18px;font-weight:800;color:var(--accent)">$${Number(l.price).toLocaleString()}</div>
+            <p class="specs">${l.miles?.toLocaleString()} miles • ${l.fuel}</p>
+            <p style="margin-top:12px;color:var(--muted)">${l.desc||'No description provided.'}</p>
+            <div style="margin-top:12px;display:flex;gap:8px">
+              <button onclick="contactSeller(${l.id})">Contact Seller</button>
+              <button class="secondary" onclick="startEdit(${l.id})">Edit</button>
+              <button class="secondary" onclick="deleteListing(${l.id})">Delete</button>
+            </div>
+          </div>
+        </div>
+      `;
+      openModal(`${l.brand} ${l.model}`, html);
+    }
+
+    // Contact seller (simple mailto)
+    function contactSeller(id){
+      const l = listings.find(x=>x.id===id);
+      if(!l) return;
+      const subject = encodeURIComponent(`Interested in your ${l.brand} ${l.model} (${l.year})`);
+      const body = encodeURIComponent(`Hi,\n\nI'm interested in the ${l.brand} ${l.model} (ID:${l.id}). Please contact me with more details.\n\nThanks!`);
+      window.location.href = `mailto:owner@example.com?subject=${subject}&body=${body}`;
+    }
+
+    // Add listing form
+    function showAddForm(editId){
+      const editing = typeof editId==='number';
+      const item = editing ? listings.find(l=>l.id===editId) : {brand:'',model:'',year:'',price:'',miles:'',fuel:'',images:[],desc:''};
+      const html = `
+        <form id="listingForm">
+          <div class="grid">
+            <div>
+              <label>Brand</label>
+              <input name="brand" value="${item.brand||''}" required />
+            </div>
+            <div>
+              <label>Model</label>
+              <input name="model" value="${item.model||''}" required />
+            </div>
+            <div>
+              <label>Year</label>
+              <input name="year" type="number" value="${item.year||''}" />
+            </div>
+            <div>
+              <label>Price (USD)</label>
+              <input name="price" type="number" value="${item.price||''}" />
+            </div>
+            <div>
+              <label>Miles</label>
+              <input name="miles" type="number" value="${item.miles||''}" />
+            </div>
+            <div>
+              <label>Fuel</label>
+              <select name="fuel">
+                <option value="">Choose</option>
+                <option ${item.fuel==='Petrol'?'selected':''}>Petrol</option>
+                <option ${item.fuel==='Diesel'?'selected':''}>Diesel</option>
+                <option ${item.fuel==='Hybrid'?'selected':''}>Hybrid</option>
+                <option ${item.fuel==='Electric'?'selected':''}>Electric</option>
+              </select>
+            </div>
+            <div style="grid-column:1/-1">
+              <label>Image URLs (comma separated)</label>
+              <input name="images" value="${(item.images||[]).join(',')}" />
+            </div>
+            <div style="grid-column:1/-1">
+              <label>Description</label>
+              <textarea name="desc">${item.desc||''}</textarea>
+            </div>
+          </div>
+
+          <div style="margin-top:12px;display:flex;gap:8px">
+            <button type="submit">${editing?'Save changes':'Create listing'}</button>
+            <button type="button" class="secondary" onclick="closeModal()">Cancel</button>
+          </div>
+        </form>
+      `;
+
+      openModal(editing?`Edit ${item.brand} ${item.model}`:'Add a listing', html);
+
+      document.getElementById('listingForm').addEventListener('submit', function(e){
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const obj = {
+          id: editing? item.id : Date.now(),
+          brand: fd.get('brand').trim(),
+          model: fd.get('model').trim(),
+          year: Number(fd.get('year'))||'',
+          price: Number(fd.get('price'))||0,
+          miles: Number(fd.get('miles'))||0,
+          fuel: fd.get('fuel')||'',
+          images: (fd.get('images')||'').split(',').map(s=>s.trim()).filter(Boolean),
+          desc: fd.get('desc')||'',
+          userAdded: true
+        };
+        if(editing){
+          const idx = listings.findIndex(x=>x.id===item.id);
+          listings[idx] = {...listings[idx], ...obj};
+        } else {
+          listings.unshift(obj);
+        }
+        save(); uniqueBrands(); render(); closeModal();
+      });
+    }
+
+    // Public functions used by inline onclicks
+    window.startEdit = function(id){ showAddForm(id); }
+    window.editListing = function(id){ showAddForm(id); }
+    window.deleteListing = function(id){ if(confirm('Delete this listing?')){ listings = listings.filter(l=>l.id!==id); save(); uniqueBrands(); render(); } }
+
+    // init
+    load(); uniqueBrands(); render();
+
+    // events
+    q.addEventListener('input', render);
+    sort.addEventListener('change', render);
+    applyFilters.addEventListener('click', render);
+    clearFilters.addEventListener('click', ()=>{brandFilter.value='';fuelFilter.value='';minPrice.value='';maxPrice.value='';minYear.value='';maxYear.value='';q.value='';render();});
+    addListingBtn.addEventListener('click',()=>showAddForm());
+
+    // Accessibility: close modal with ESC
+    document.addEventListener('keydown',(e)=>{ if(e.key==='Escape') closeModal(); });
+
+  </script>
+</body>
+</html>
